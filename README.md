@@ -310,7 +310,7 @@ Panels that do not contain the gene print `There is no CLEC4C (ENSG00000198178) 
 
 ## 8. Plotting results
 
-`plots/plot_effects.R` provides chord diagrams and donut plots for both PWAS and PWMR. It replaces the former analysis-specific and panel-specific plotting scripts. The script only visualises existing associations; it does not run FUSION or GSMR.
+`plots/plot_effects.R` provides chord diagrams and donut plots for both PWAS and PWMR. The script only visualises existing associations; it does not run FUSION or GSMR.
 
 ### 8.1 Plotting input
 
@@ -327,7 +327,7 @@ Each row is one usable panel–outcome association:
 | `effect`, `p` | `TWAS.Z`/`TWAS.P` for PWAS; `bxy`/`p` for PWMR |
 | `se`, `nsnp` | PWMR standard error and instrument count; empty for PWAS |
 
-Repeated headers, non-finite values and non-`top1` PWAS models have already been removed. No GTF or per-gene candidate list is needed for plotting. Panel groups are derived from metadata rows with `quant_method == "ge"`:
+No GTF or per-gene candidate list is needed for plotting. Panel groups are derived from metadata rows with `quant_method == "ge"`:
 
 - `bulk`: GTEx and TwinsUK;
 - `sc`: Perez_2022 and OneK1K.
