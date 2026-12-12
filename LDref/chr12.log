@@ -1,0 +1,38 @@
+PLINK v2.00a3.3LM 64-bit Intel (3 Jun 2022)
+Options in effect:
+  --exclude /mnt/sdb/resources/PopuGenetics/1kGP/LDref38/SNPS_TO_EXCLUDE.txt
+  --keep ../EUR.sample.txt
+  --maf 0.001
+  --make-bed
+  --out chr12
+  --rm-dup force-first list
+  --vcf /mnt/sdb/resources/PopuGenetics/1kGP/1000G_Phase3_hg38/rsID/ALL.chr12.shapeit2_integrated_snvindels_v2a_27022019.GRCh38.phased.rsID.vcf.gz
+
+Hostname: ubuntu
+Working directory: /mnt/sdb/resources/PopuGenetics/1kGP/LDref38/EUR_dedup
+Start time: Tue Aug 23 17:38:43 2022
+
+Random number seed: 1661247523
+772620 MiB RAM detected; reserving 386310 MiB for main workspace.
+Using up to 80 threads (change this with --threads).
+--vcf: 3745465 variants scanned.
+--vcf: chr12-temporary.pgen + chr12-temporary.pvar.zst + chr12-temporary.psam
+written.
+2548 samples (0 females, 0 males, 2548 ambiguous; 2548 founders) loaded from
+chr12-temporary.psam.
+3745465 variants loaded from chr12-temporary.pvar.zst.
+Note: No phenotype data present.
+--exclude: 3620374 variants remaining.
+Note: Skipping --rm-dup since no duplicate IDs remain.
+--keep: 503 samples remaining.
+503 samples (0 females, 0 males, 503 ambiguous; 503 founders) remaining after
+main filters.
+Calculating allele frequencies... done.
+2935682 variants removed due to allele frequency threshold(s)
+(--maf/--max-maf/--mac/--max-mac).
+684692 variants remaining after main filters.
+Writing chr12.fam ... done.
+Writing chr12.bim ... done.
+Writing chr12.bed ... done.
+
+End time: Tue Aug 23 17:39:50 2022
