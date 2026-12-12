@@ -11,10 +11,11 @@ Protein-identity tracker (Pi-tracker/π-tracker) is a framework to trace the sou
 5. [Input formats](#5-input-formats)
 6. [Parameters](#6-parameters)
 7. [Expected output](#7-expected-output)
-8. [How it works](#8-how-it-works)
-9. [Troubleshooting](#9-troubleshooting)
-10. [Acknowledgements](#10-acknowledgements)
-11. [Contact](#11-contact)
+8. [Plotting results](#8-plotting-results)
+9. [How it works](#9-how-it-works)
+10. [Troubleshooting](#10-troubleshooting)
+11. [Acknowledgements](#11-acknowledgements)
+12. [Contact](#12-contact)
 
 ## 1. Introduction
 
@@ -59,6 +60,9 @@ mamba create -n Pi-tracker \
 │   └── ...
 ├── sources/                           # per-panel QTL summary stats for GSMR (toy)
 ├── LDref/chr12.{bed,bim,fam}          # toy EUR 1000G LD reference (chr12)
+├── plots/
+│   ├── plot_data.tsv                  # tidy PWAS/PWMR associations for plotting
+│   └── plot_effects.R                 # unified chord and donut plotting script
 └── UKBPPP.CLEC4C.cis2Mb.plasma.input  # toy GWAS summary statistics
 ```
 
@@ -304,7 +308,71 @@ All done. Output directory: ./out
 
 Panels that do not contain the gene print `There is no CLEC4C (ENSG00000198178) in <panel>.` and are skipped without failing the run.
 
-## 8. How it works
+## 8. Plotting results
+
+`plots/plot_effects.R` provides chord diagrams and donut plots for both PWAS and PWMR. It replaces the former analysis-specific and panel-specific plotting scripts. The script only visualises existing associations; it does not run FUSION or GSMR.
+
+### 8.1 Plotting input
+
+By default, the script reads `plots/plot_data.tsv` and the panel metadata in `eQTL-Catalogue_info.txt`. The bundled table contains the precomputed nine-candidate example dataset and is **not automatically regenerated** by `Pi-tracker.R`.
+
+Each row is one usable panel–outcome association:
+
+| Column(s) | Meaning |
+| --- | --- |
+| `analysis` | `pwas` or `pwmr` |
+| `gene`, `gene_id` | Gene symbol and Ensembl gene ID |
+| `panel` | eQTL Catalogue panel ID |
+| `outcome` | Outcome label used in plot titles and file names |
+| `effect`, `p` | `TWAS.Z`/`TWAS.P` for PWAS; `bxy`/`p` for PWMR |
+| `se`, `nsnp` | PWMR standard error and instrument count; empty for PWAS |
+
+Repeated headers, non-finite values and non-`top1` PWAS models have already been removed. No GTF or per-gene candidate list is needed for plotting. Panel groups are derived from metadata rows with `quant_method == "ge"`:
+
+- `bulk`: GTEx and TwinsUK;
+- `sc`: Perez_2022 and OneK1K.
+
+### 8.2 Commands
+
+Run from the repository root with the plotting packages listed in Section 2 installed:
+
+```bash
+# PWAS bulk: chord diagram plus one donut plot per study and outcome
+Rscript plots/plot_effects.R \
+  --analysis pwas --group bulk --gene CLEC4C --plot all
+
+# PWMR single-cell: chord diagram only
+Rscript plots/plot_effects.R \
+  --analysis pwmr --group sc --gene ABO --plot chord
+
+# PWAS single-cell: donut plots only, with a custom output directory
+Rscript plots/plot_effects.R \
+  --analysis pwas --group sc --gene CLEC4C --plot pie \
+  --outdir plots/output/pwas-sc
+```
+
+Options:
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `--analysis` | — (required) | `pwas` or `pwmr` |
+| `--group` | — (required) | `bulk` or `sc` |
+| `--gene` | — (required) | Gene symbol as stored in `plot_data.tsv` |
+| `--plot` | `all` | `all`, `chord` or `pie` |
+| `--outdir` | `plots/output` | Output directory, created if necessary |
+| `--data` | `plots/plot_data.tsv` | Alternative tidy association table |
+| `--info` | `eQTL-Catalogue_info.txt` | Alternative panel metadata table |
+| `--diam` | `10` | Chord diagram width and height in inches |
+
+Run `Rscript plots/plot_effects.R --help` for the built-in usage summary.
+
+### 8.3 Plotting output
+
+Chord files are named `<gene>.<panel_group>.chord.<analysis>.pdf`, for example `CLEC4C.GTEx_TwinsUK.chord.pwas.pdf` or `ABO.Perez2022_OneK1K.chord.pwmr.pdf`. Link colour represents effect size and link width represents `-log10(P)`.
+
+Donut files are named `<study>_<outcome>.<analysis>.donut.pdf`. One file is produced per study and outcome; slices show each panel's share of the total absolute effect size. All outputs are PDFs and existing files with the same names are overwritten.
+
+## 9. How it works
 
 1. `--gene` → chromosome (GTF column 1, unless `--chr`) and Ensembl ID (GTF column 4).
 2. `PANELN` file: per-panel N from `--info` column 7 (looked up by panel name) or `--sourceN`.
@@ -330,7 +398,7 @@ Panels that do not contain the gene print `There is no CLEC4C (ENSG00000198178) 
 
 Everything runs sequentially, in the foreground; there is no scheduler/PBS support and no parallelisation inside the wrapper (GCTA itself is multi-threaded via `--gsmr_thread_num`).
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Message | Cause / fix |
 | --- | --- |
@@ -347,12 +415,12 @@ Everything runs sequentially, in the foreground; there is no scheduler/PBS suppo
 
 Also note: `--outdir` and `<outdir>/tmp/<gene>` are created automatically, and existing outputs are overwritten on re-runs.
 
-## 10. Acknowledgements
+## 11. Acknowledgements
 
 Pi-tracker is based on GCTA, FUSION, `eQTL_to_TWAS`, and ACAT-O. We really appreciate the authors of these tools.
 
 Please cite the original methods when publishing results obtained with this wrapper.
 
-## 11. Contact
+## 12. Contact
 
 For any issues regarding Pi-tracker, please contact [wangyahui@ncpsb.org.cn](mailto:wangyahui@ncpsb.org.cn).
