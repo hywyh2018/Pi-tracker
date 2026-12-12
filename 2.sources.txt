@@ -1,0 +1,3 @@
+QTD000597	./sources/CLEC4C.QTD000597.eqtl.gsmr.txt
+QTD000605	./sources/CLEC4C.QTD000605.eqtl.gsmr.txt
+QTD000629	./sources/CLEC4C.QTD000629.eqtl.gsmr.txt
