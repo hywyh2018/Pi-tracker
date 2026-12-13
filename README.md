@@ -12,10 +12,11 @@ Protein-identity tracker (Pi-tracker/π-tracker) is a framework to trace the sou
 6. [Parameters](#6-parameters)
 7. [Expected output](#7-expected-output)
 8. [Plotting results](#8-plotting-results)
-9. [How it works](#9-how-it-works)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Acknowledgements](#11-acknowledgements)
-12. [Contact](#12-contact)
+9. [Combining PWAS and PWMR p-values (ACAT)](#9-combining-pwas-and-pwmr-p-values-acat)
+10. [How it works](#10-how-it-works)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Acknowledgements](#12-acknowledgements)
+13. [Contact](#13-contact)
 
 ## 1. Introduction
 
@@ -63,6 +64,7 @@ mamba create -n Pi-tracker \
 ├── plots/
 │   ├── plot_data.tsv                  # tidy PWAS/PWMR associations for plotting
 │   └── plot_effects.R                 # unified chord and donut plotting script
+├── ACAT_combine.R                     # combine PWAS and PWMR p-values (ACAT)
 └── UKBPPP.CLEC4C.cis2Mb.plasma.input  # toy GWAS summary statistics
 ```
 
@@ -277,6 +279,8 @@ PWAS file naming: `<panel>.<GWAS basename without its last extension>.chr<chr>.o
 
 The `<gene>` sub-directory is named with the literal `--gene` value, so running with `--gene ENSG00000198178` produces `out/ENSG00000198178/...` instead of `out/CLEC4C/...`.
 
+These files are also the inputs of `ACAT_combine.R`, which merges the `top1` PWAS p-value with the GSMR p-value of each panel (Section 9).
+
 ### 7.1 PWAS output (`.out`)
 
 One row per weight model (`top1`, `prscs`, `sbayesr`, `sbayesr_robust`, `susie`, `susie1`, `dbslmm`, `lassosum`, `ldpred2`):
@@ -310,7 +314,7 @@ Panels that do not contain the gene print `There is no CLEC4C (ENSG00000198178) 
 
 ## 8. Plotting results
 
-`plots/plot_effects.R` provides chord diagrams and donut plots for both PWAS and PWMR. The script only visualises existing associations; it does not run FUSION or GSMR.
+`plots/plot_effects.R` provides chord diagrams and donut plots for both PWAS and PWMR. It replaces the former analysis-specific and panel-specific plotting scripts. The script only visualises existing associations; it does not run FUSION or GSMR.
 
 ### 8.1 Plotting input
 
@@ -327,7 +331,7 @@ Each row is one usable panel–outcome association:
 | `effect`, `p` | `TWAS.Z`/`TWAS.P` for PWAS; `bxy`/`p` for PWMR |
 | `se`, `nsnp` | PWMR standard error and instrument count; empty for PWAS |
 
-No GTF or per-gene candidate list is needed for plotting. Panel groups are derived from metadata rows with `quant_method == "ge"`:
+Repeated headers, non-finite values and non-`top1` PWAS models have already been removed. No GTF or per-gene candidate list is needed for plotting. Panel groups are derived from metadata rows with `quant_method == "ge"`:
 
 - `bulk`: GTEx and TwinsUK;
 - `sc`: Perez_2022 and OneK1K.
@@ -372,7 +376,59 @@ Chord files are named `<gene>.<panel_group>.chord.<analysis>.pdf`, for example `
 
 Donut files are named `<study>_<outcome>.<analysis>.donut.pdf`. One file is produced per study and outcome; slices show each panel's share of the total absolute effect size. All outputs are PDFs and existing files with the same names are overwritten.
 
-## 9. How it works
+## 9. Combining PWAS and PWMR p-values (ACAT)
+
+`ACAT_combine.R` merges the two lines of evidence for the same gene in the same panel with the Aggregated Cauchy Association Test:
+
+```text
+T       = sum(w_i * cot(pi * p_i)) / sum(w_i)
+p_ACAT  = 0.5 - atan(T) / pi
+```
+
+The method follows [ACAT](https://zaoqu-liu.github.io/SVG/reference/ACAT_combine.html) (Liu et al., *Am J Hum Genet* 2019). Inputs are the PWAS `.out` files written by Pi-tracker and the GSMR result file for the same gene, so no extra data are needed.
+
+### 9.1 Command
+
+```bash
+Rscript ACAT_combine.R \
+  --gene CLEC4C \
+  --pwas out/CLEC4C \
+  --gsmr out/CLEC4C.onek1k.gsmr \
+  --out ACAT.CLEC4C.tsv
+```
+
+`--pwas` accepts either a directory (all `*.out` files in it are read) or a comma-separated list of `.out` files. Only `MODEL == "top1"` rows are used.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `--gene` | — (required) | Gene symbol; also strips an optional `<gene>_` prefix from GSMR `Exposure` |
+| `--pwas` | — (required) | PWAS output directory or comma-separated `.out` files |
+| `--gsmr` | — (required) | GSMR result file (`Exposure`, `Outcome`, `bxy`, `se`, `p`, `nsnp`) |
+| `--out` | `ACAT.<gene>.tsv` | Output table |
+| `--w_pwas` | `1` | ACAT weight for PWAS evidence |
+| `--w_gsmr` | `1` | ACAT weight for PWMR evidence |
+
+Run `Rscript ACAT_combine.R --help` for the built-in usage summary.
+
+### 9.2 Pairing and output
+
+Rows are paired on the panel ID, so one output row is produced per panel and GWAS outcome. The output table has the columns `gene`, `gene_id`, `panel`, `outcome`, `pwas_p`, `pwas_log10p`, `pwas_z`, `gsmr_bxy`, `gsmr_se`, `gsmr_p`, `gsmr_nsnp`, `n_pvals`, `acat_p` and `acat_log10p`.
+
+With the toy CLEC4C run, `ACAT.CLEC4C.tsv` contains:
+
+| panel | PWAS p | GSMR p | ACAT p | log10(ACAT p) |
+| --- | --- | --- | --- | --- |
+| QTD000597 | 4.31e-01 | 5.88e-02 | 1.10e-01 | -0.960 |
+| QTD000605 | < 1e-4541 | 1.21e-06 | ≈0 | -4540.79 |
+| QTD000629 | < 1e-1089 | 6.62e-01 | ≈0 | -1088.98 |
+
+Notes:
+
+- PWAS `TWAS.P` can underflow to `0.00e+00` while `TWAS.P.log10` still holds the true magnitude. The script falls back to that column and accumulates in signed log space, so `acat_log10p` remains informative even when `acat_p` prints as `0`.
+- ACAT is not a minimum-p rule: a near-null PWAS p can raise the combined p above the GSMR p (QTD000597), which is the expected behaviour of a valid combined test.
+- The script only combines existing results; it does not re-run FUSION or GSMR.
+
+## 10. How it works
 
 1. `--gene` → chromosome (GTF column 1, unless `--chr`) and Ensembl ID (GTF column 4).
 2. `PANELN` file: per-panel N from `--info` column 7 (looked up by panel name) or `--sourceN`.
@@ -398,7 +454,7 @@ Donut files are named `<study>_<outcome>.<analysis>.donut.pdf`. One file is prod
 
 Everything runs sequentially, in the foreground; there is no scheduler/PBS support and no parallelisation inside the wrapper (GCTA itself is multi-threaded via `--gsmr_thread_num`).
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Message | Cause / fix |
 | --- | --- |
@@ -415,12 +471,8 @@ Everything runs sequentially, in the foreground; there is no scheduler/PBS suppo
 
 Also note: `--outdir` and `<outdir>/tmp/<gene>` are created automatically, and existing outputs are overwritten on re-runs.
 
-## 11. Acknowledgements
+## 12. Acknowledgements
 
 Pi-tracker is based on GCTA, FUSION, `eQTL_to_TWAS`, and ACAT-O. We really appreciate the authors of these tools.
 
 Please cite the original methods when publishing results obtained with this wrapper.
-
-## 12. Contact
-
-For any issues regarding Pi-tracker, please contact [wangyahui@ncpsb.org.cn](mailto:wangyahui@ncpsb.org.cn).
