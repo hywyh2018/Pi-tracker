@@ -16,7 +16,6 @@ Protein-identity tracker (Pi-tracker/π-tracker) is a framework to trace the sou
 10. [How it works](#10-how-it-works)
 11. [Troubleshooting](#11-troubleshooting)
 12. [Acknowledgements](#12-acknowledgements)
-13. [Contact](#13-contact)
 
 ## 1. Introduction
 
